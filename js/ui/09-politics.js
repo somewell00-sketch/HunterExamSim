@@ -299,7 +299,7 @@ function careerHtml(h){
   return recent.map(block).join('') + (older.length ? `<details class="cy-old"><summary>Earlier years · ${older.length}</summary>${older.map(block).join('')}</details>` : '');
 }
 const isElder = h => !!h.elder || postCount(h) >= 3;
-const specialTags = h => [isElder(h) ? 'Elder of the Association' : null, h.scouted ? 'Scouted by you' : null, h.mentored ? 'Trained by you' : null, h.longlived ? 'Long-lived' : null, (h.retHist || []).length ? 'Returned' : null, h.starCup === 'champion' ? '★ Centennial Star' : null, h.titles ? `✪ Champion${h.titles > 1 ? ' ×' + h.titles : ''}` : null, h.ru ? `Championship finalist${h.ru > 1 ? ' ×' + h.ru : ''}` : null, h.special === 'centenary' ? 'Centennial' : h.special === 'jubilee' ? 'Jubilee' : null, h.catTag ? `✚ ${h.catTag}` : null, h.regional ? 'Regional' : null].filter(Boolean);
+const specialTags = h => [isElder(h) ? 'Elder of the Association' : null, h.scouted ? 'Scouted by you' : null, h.mentored ? 'Trained by you' : null, h.longlived ? 'Long-lived' : null, (h.retHist || []).length ? 'Returned' : null, h.starCup === 'champion' ? '★ Centennial Star' : null, ...(n => [n.c ? `✪ Champion${n.c > 1 ? ' ×' + n.c : ''}` : null, n.f ? `Championship finalist${n.f > 1 ? ' ×' + n.f : ''}` : null])((WORLD.champs || []).reduce((a, c) => (c.champ === h.license && a.c++, c.runner === h.license && a.f++, a), {c: 0, f: 0})), h.special === 'centenary' ? 'Centennial' : h.special === 'jubilee' ? 'Jubilee' : null, h.catTag ? `✚ ${h.catTag}` : null, h.regional ? 'Regional' : null].filter(Boolean);
 function pastTags(h){
   rolesReady();
   const cur = roleOf(h), curR = cur ? (cur.startsWith('Zodiac') ? cur.split(' · ')[1] : cur) : null, n = {};
@@ -743,9 +743,10 @@ function renderWorld(){
     relics: () => relicsHtml() || none('Relics', 'No relic has been found yet.'),
     schools: () => schoolsHtml() || none('Schools of Nen', 'No school has been founded yet.'),
     arena: () => (typeof arenaHtml === 'function' && arenaHtml()) || none("Heaven's Arena", 'News from the tower comes after the first year.'),
+    champ: () => (typeof champPageHtml === 'function' && champPageHtml()) || none('The Hunter Championship', 'The first one is held after an exam that falls on a fourth year.'),
     council: () => (typeof lawsHtml === 'function' ? lawsHtml() : '') + (docketHtml() || none('The council', 'No case is open.')) + originHtml()
   };
-  const LBL = {herald: 'Herald', underworld: 'Underworld', atlas: 'Atlas', dc: 'Dark Continent', relics: 'Relics', schools: 'Schools', arena: 'Arena', council: 'Council'};
+  const LBL = {herald: 'Herald', underworld: 'Underworld', atlas: 'Atlas', dc: 'Dark Continent', relics: 'Relics', schools: 'Schools', arena: 'Arena', champ: 'Championship', council: 'Council'};
   if(!P[wdTab]) wdTab = 'herald';
   el.innerHTML = `${pageHead('Beyond the exam', 'World', '#e0703a')}${advanceBarHtml()}<div class="tabs wd-tabs" role="tablist" aria-label="The world">${Object.keys(P).map(k => `<button type="button" class="tab" role="tab" data-wtab="${k}" aria-selected="${k === wdTab}">${LBL[k]}</button>`).join('')}</div><div class="wd-pane">${P[wdTab]()}</div>`;
   el.querySelectorAll('[data-wtab]').forEach(x => x.onclick = () => { wdTab = x.dataset.wtab; try { localStorage.setItem('hxsim-wtab', wdTab); } catch(e){} renderWorld(); });

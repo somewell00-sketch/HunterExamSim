@@ -102,13 +102,35 @@ function champYear(prev, ed, add){
   if(sc && sc.st !== 'closed') sc.champ = {ed, lic: champ.license};
   const fin = M[M.length - 1];
   add(champ, 'champ', `${champ.name} wins the Hunter Championship at Heaven's Arena, ${fin.s[0] > fin.s[1] ? fin.s.join('–') : fin.s.slice().reverse().join('–')} over ${runner.name} in the final${champ.titles > 1 ? `: a ${['', '', 'second', 'third', 'fourth', 'fifth'][champ.titles] || champ.titles + 'th'} title` : ''}. ${ent.length} Hunters signed up.${sc && sc.st !== 'closed' ? ` Applicants line up at the gates of ${sc.name}.` : ''}`, 9, runner);
+  // where everyone finished, kept for good (the day-by-day detail of old championships is trimmed)
+  const RES = {}; d1.forEach(h => { const r = R.get(h.license); if(r.w1 < 2) RES[h.license] = ['d1', 0, r.w1, r.l1]; });
+  stand.forEach((x, i) => { RES[x.h.license] = ['d2', i + 1, x.w, x.l]; });
+  const lostIn = {}; M.forEach(m => { const l = m.w === m.a ? m.b : m.a; lostIn[l] = m.rd; });
+  Object.keys(lostIn).forEach(l => { RES[l][0] = lostIn[l] === 'Final' ? 'F' : lostIn[l]; }); RES[champ.license][0] = 'C';
   WORLD.champs = WORLD.champs || [];
-  WORLD.champs.push({ed, n: ent.length, frac: Math.round(frac * 100), stars: stars.map(h => h.license),
+  WORLD.champs.push({res: RES, ed, n: ent.length, frac: Math.round(frac * 100), stars: stars.map(h => h.license),
     d1: d1.map(h => [h.license, R.get(h.license).w1, R.get(h.license).l1]), d2: stand.map(x => [x.h.license, x.w, x.l, Math.round(x.res * 100)]), nR, cut, m: M, hist: T.hist, champ: champ.license, runner: runner.license, school: sc ? sc.id : null});
   // only the last few keep every bout; older ones keep the podium and the top cut
   WORLD.champs.slice(0, -6).forEach(c => { if(c.d1){ delete c.d1; delete c.hist; c.d2 = (c.d2 || []).slice(0, c.cut); (c.m || []).forEach(m => m.g.forEach(g => delete g.ex)); } });
 }
 // a school that produced the champion draws more students until the next championship
+// one Hunter's championships, newest first: how far they got each time
+function champRuns(lic){
+  return (WORLD.champs || []).map(c => { let r = c.res && c.res[lic];
+    if(!r){ // older records: work it out from what is left
+      const d1 = (c.d1 || []).find(x => x[0] === lic), i2 = (c.d2 || []).findIndex(x => x[0] === lic);
+      if(c.champ === lic) r = ['C', i2 + 1, 0, 0]; else if(c.runner === lic) r = ['F', i2 + 1, 0, 0];
+      else { const m = (c.m || []).find(m => (m.a === lic || m.b === lic) && m.w !== lic); if(m) r = [m.rd, i2 + 1, 0, 0]; else if(i2 >= 0) r = ['d2', i2 + 1, c.d2[i2][1], c.d2[i2][2]]; else if(d1) r = ['d1', 0, d1[1], d1[2]]; } }
+    return r ? {ed: c.ed, r, n: c.n} : null; }).filter(Boolean).reverse();
+}
+const CH_STAGE = {C: 'Champion', F: 'Finalist', 'Semi-final': 'Semi-final', 'Quarter-final': 'Quarter-final', 'Round of 12': 'Round of 12', d2: 'Day 2', d1: 'Day 1'};
+function champRunsHtml(h){
+  const L = champRuns(h.license); if(!L.length) return '';
+  const best = ['C', 'F', 'Semi-final', 'Quarter-final', 'Round of 12', 'd2', 'd1'].find(k => L.some(x => x.r[0] === k));
+  return `<div class="ch-runs"><div class="section-h">Hunter Championship</div><p class="muted" style="margin:0 0 6px">${L.length} championship${L.length === 1 ? '' : 's'} entered · best: ${CH_STAGE[best]}</p>
+    ${L.map(({ed, r, n}) => { const [k, rk, w, l] = r, top = !['d1', 'd2'].includes(k);
+      return `<div class="ch-run${k === 'C' ? ' c' : k === 'F' ? ' f' : ''}"><span>${ordinal(ed)}</span><b>${CH_STAGE[k] || k}</b><span class="muted">${k === 'd1' ? `${w}–${l}, out on the first day` : k === 'd2' ? `${ordinal(rk)} of the Swiss rounds, ${w}–${l}` : rk ? `top cut · ${ordinal(rk)} after the Swiss rounds` : 'top cut'} · ${n} entered</span><button type="button" class="ch-op" data-champ="${ed}">Open ›</button></div>`; }).join('')}</div>`;
+}
 const schChampW = (sid, ed) => { const s = sid && typeof schOf === 'function' && schOf(sid); return s && s.champ && ed - s.champ.ed < CH_EVERY ? 2.2 : 1; };
 
 /* ---------- the pages ---------- */
@@ -127,8 +149,8 @@ function chRoundsHtml(c, lic){
   const nm = l => { const h = hLic(l); return h ? `<a data-hunter="${esc(h.license)}">${esc(h.name)}</a>${hStars(h) ? ` <span class="stars">${starStr(hStars(h))}</span>` : ''}` : '—'; };
   return `<div class="ch-rounds">${L.map(([d, r, o, w, sc]) => `<div class="${w ? 'w' : 'l'}"><small>${d === 3 ? esc(r) : `Day ${d} · R${r}`}</small><span>${o ? nm(o) : '<span class="muted">bye</span>'}</span><span class="muted">${o ? (d === 1 ? r1.get(o) : d === 2 ? r2.get(o) : '') || '' : ''}</span><b>${w ? 'W' : 'L'}${sc ? ' ' + sc : ''}</b></div>`).join('')}</div>`;
 }
-function openChamp(ed){
-  const c = (WORLD.champs || []).find(x => x.ed === +ed); if(!c) return;
+// the three days of one championship: tabs and their content (the World page and any older link use it)
+function champBody(c){
   const hl = l => { const h = hLic(l); return h ? `<a data-hunter="${esc(h.license)}">${esc(h.name)}</a>${hStars(h) ? ` <span class="stars">${starStr(hStars(h))}</span>` : ''}` : '—'; };
   const rec = (w, l) => `${w}–${l}`;
   const d1 = c.d1 ? (() => { const L = c.d1.slice().sort((a, b) => b[1] - a[1]), go = L.filter(x => x[1] >= 2);
@@ -138,20 +160,29 @@ function openChamp(ed){
   const d2 = `<p class="muted">${c.nR} Swiss rounds: each round, Hunters with the same record meet. Ties are broken by the strength of the opponents faced. The top ${c.cut} go to day 3${c.cut === 12 ? ', and the first four wait in the quarter-finals' : ''}.</p>
     <div class="tablebox"><table class="hatable ch-t d2"><thead><tr><th class="num">#</th><th>Hunter</th><th class="num">Record</th><th class="num" title="Opponents' win rate on day 2">Opp.</th><th></th></tr></thead><tbody>${(c.d2 || []).map((x, i) => `<tr class="${i < c.cut ? 'ch-in' : ''}"><td class="num">${i + 1}</td><td>${hl(x[0])}${c.stars.includes(x[0]) ? ' <small class="muted">from day 2</small>' : ''}${c.cut === 12 && i < 4 ? ' <small class="ch-bye">bye</small>' : ''}</td><td class="num">${rec(x[1], x[2])}</td><td class="num">${x[3]}%</td><td>${c.hist ? `<button type="button" class="ch-op" data-chp="${esc(x[0])}" aria-label="Rounds">Rounds ›</button>` : ''}</td></tr><tr class="ch-ex" hidden><td colspan="5"></td></tr>`).join('')}</tbody></table></div>`;
   const rounds = ['Round of 12', 'Quarter-final', 'Semi-final', 'Final'].filter(r => (c.m || []).some(m => m.rd === r));
-  const d3 = rounds.map(r => `<div class="section-h">${r === 'Final' ? 'The final' : r + 's'}</div>${c.m.filter(m => m.rd === r).map(m => `<div class="ch-m${r === 'Final' ? ' fin' : ''}"><div class="ch-mh"><span class="${m.w === m.a ? 'win' : ''}">${hl(m.a)}</span><b>${m.s[0]}–${m.s[1]}</b><span class="${m.w === m.b ? 'win' : ''}">${hl(m.b)}</span></div>
+  const d3 = rounds.map(r => `<div class="section-h">${r === 'Final' ? 'The final' : r === 'Round of 12' ? r : r + 's'}</div>${c.m.filter(m => m.rd === r).map(m => `<div class="ch-m${r === 'Final' ? ' fin' : ''}"><div class="ch-mh"><span class="${m.w === m.a ? 'win' : ''}">${hl(m.a)}</span><b>${m.s[0]}–${m.s[1]}</b><span class="${m.w === m.b ? 'win' : ''}">${hl(m.b)}</span></div>
     ${m.g.map((g, i) => `<details class="ch-g"><summary>Game ${i + 1}: ${esc((hLic(g.w) || {}).name || '')}, by ${g.how}</summary>${(g.ex || []).length ? `<ul>${g.ex.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="muted">No account kept.</p>'}</details>`).join('')}</div>`).join('')}`).join('');
   const tab = (d, t) => `<button type="button" data-chday="${d}" aria-pressed="${CH_DAY === d}">${t}</button>`;
-  showModal(`<div class="sheet" role="dialog" aria-modal="true" aria-label="Hunter Championship">
-    <div class="sheet-head"><div><div class="meta">Heaven's Arena · after the ${ordinal(c.ed)} exam · ${c.n} Hunters, about ${c.frac}% of those who could</div><h2>The Hunter Championship</h2>
-      <div class="meta">Champion: ${hl(c.champ)}${c.school && schOf(c.school) ? ` · ${esc(capS(schOf(c.school).name))}` : ''}</div></div>
-      <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="mClose">Close</button></div></div>
-    <div class="seg ch-days" role="group" aria-label="Day">${tab(1, 'Day 1 · Opening')}${tab(2, 'Day 2 · Swiss')}${tab(3, 'Day 3 · Top cut')}</div>
-    <div id="chD1"${CH_DAY === 1 ? '' : ' hidden'}>${d1}</div><div id="chD2"${CH_DAY === 2 ? '' : ' hidden'}>${d2}</div><div id="chD3"${CH_DAY === 3 ? '' : ' hidden'}>${d3}</div></div>`);
-  $('mClose').onclick = closeModal; CH_CUR = c;
+  CH_CUR = c;
+  return `<div class="seg ch-days" role="group" aria-label="Day">${tab(1, 'Day 1 · Opening')}${tab(2, 'Day 2 · Swiss')}${tab(3, 'Day 3 · Top cut')}</div>
+    <div id="chD1"${CH_DAY === 1 ? '' : ' hidden'}>${d1}</div><div id="chD2"${CH_DAY === 2 ? '' : ' hidden'}>${d2}</div><div id="chD3"${CH_DAY === 3 ? '' : ' hidden'}>${d3}</div>`;
 }
+// its own page in the World, leafed through like the Herald
+let CH_I = null;
+function champPageHtml(){
+  const C = WORLD.champs || []; if(!C.length) return '';
+  if(CH_I == null || CH_I >= C.length || CH_I < 0) CH_I = C.length - 1;
+  const c = C[CH_I], n = C.length, hl = l => { const h = hLic(l); return h ? `<a data-hunter="${esc(h.license)}">${esc(h.name)}</a>` : '—'; }, sc = c.school && schOf(c.school);
+  return `<div class="herald ch-page"><div class="hd-mast"><button type="button" class="hd-nav" data-chi="${CH_I - 1}" ${CH_I > 0 ? '' : 'disabled'} aria-label="Earlier championship">‹</button><div><b>The Hunter Championship</b><small>Heaven's Arena · after the ${ordinal(c.ed)} exam${CH_I < n - 1 ? ' · <span class="hd-old">an earlier one</span>' : ''}</small></div><button type="button" class="hd-nav" data-chi="${CH_I + 1}" ${CH_I < n - 1 ? '' : 'disabled'} aria-label="Later championship">›</button></div>
+    <p class="ch-sum">Champion: <b>${hl(c.champ)}</b>${sc ? ` <span class="muted">· ${esc(capS(sc.name))}</span>` : ''} · finalist: ${hl(c.runner)} · <span class="muted">${c.n} Hunters signed up, about ${c.frac}% of those who could</span></p>
+    ${champBody(c)}</div>`;
+}
+// a modal stays for anything that still calls it
+function openChamp(ed){ const i = (WORLD.champs || []).findIndex(x => x.ed === +ed); if(i < 0) return; CH_I = i; closeModal(); wdTab = 'champ'; if(typeof showTab === 'function') showTab('world'); renderWorld(); }
 let CH_CUR = null;
 document.addEventListener('click', e => {
   const o = e.target.closest && e.target.closest('[data-champ]'); if(o){ openChamp(o.dataset.champ); return; }
+  const ci = e.target.closest && e.target.closest('[data-chi]'); if(ci && !ci.disabled){ CH_I = +ci.dataset.chi; renderWorld(); return; }
   // the whole row opens the rounds too (the button may be off-screen on a phone)
   const row = e.target.closest && !e.target.closest('a') && e.target.closest('.ch-t.d2 tbody tr:not(.ch-ex)');
   const p = (e.target.closest && e.target.closest('[data-chp]')) || (row && row.querySelector('[data-chp]'));
