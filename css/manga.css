@@ -1162,3 +1162,4 @@ b,strong{font-weight:700}
 /* the tree's toolbar: views on the left, zoom on the right */
 .ft-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.ft-bar .ft-sw{margin:0}
 .ft-zoom button{min-width:34px}
+.sch-t th.num,.sch-t td.num{text-align:right;white-space:nowrap}
