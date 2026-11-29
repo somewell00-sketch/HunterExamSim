@@ -299,7 +299,7 @@ function careerHtml(h){
   return recent.map(block).join('') + (older.length ? `<details class="cy-old"><summary>Earlier years · ${older.length}</summary>${older.map(block).join('')}</details>` : '');
 }
 const isElder = h => !!h.elder || postCount(h) >= 3;
-const specialTags = h => [isElder(h) ? 'Elder of the Association' : null, h.scouted ? 'Scouted by you' : null, h.mentored ? 'Trained by you' : null, h.longlived ? 'Long-lived' : null, (h.retHist || []).length ? 'Returned' : null, h.starCup === 'champion' ? '★ Centennial Star' : null, h.special === 'centenary' ? 'Centennial' : h.special === 'jubilee' ? 'Jubilee' : null, h.catTag ? `✚ ${h.catTag}` : null, h.regional ? 'Regional' : null].filter(Boolean);
+const specialTags = h => [isElder(h) ? 'Elder of the Association' : null, h.scouted ? 'Scouted by you' : null, h.mentored ? 'Trained by you' : null, h.longlived ? 'Long-lived' : null, (h.retHist || []).length ? 'Returned' : null, h.starCup === 'champion' ? '★ Centennial Star' : null, h.titles ? `✪ Champion${h.titles > 1 ? ' ×' + h.titles : ''}` : null, h.ru ? `Championship finalist${h.ru > 1 ? ' ×' + h.ru : ''}` : null, h.special === 'centenary' ? 'Centennial' : h.special === 'jubilee' ? 'Jubilee' : null, h.catTag ? `✚ ${h.catTag}` : null, h.regional ? 'Regional' : null].filter(Boolean);
 function pastTags(h){
   rolesReady();
   const cur = roleOf(h), curR = cur ? (cur.startsWith('Zodiac') ? cur.split(' · ')[1] : cur) : null, n = {};

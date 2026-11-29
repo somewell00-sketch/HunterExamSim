@@ -1176,3 +1176,16 @@ b,strong{font-weight:700}
 .ch-m{border:1px solid var(--line);padding:10px 12px;margin-bottom:8px}.ch-m.fin{border:2px solid var(--gold)}
 .ch-mh{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:6px}.ch-mh>span:last-child{text-align:right}.ch-mh .win a{font-weight:700}.ch-mh b{font:700 15px var(--f-mono)}
 .ch-g{font-size:13px;margin-top:4px}.ch-g summary{cursor:pointer;color:var(--muted)}.ch-g ul{margin:6px 0 4px;padding-left:18px}.ch-g li{margin:2px 0}
+.ch-op{background:transparent;border:1px solid var(--line);color:var(--muted);font:600 10px var(--f-mono);padding:2px 6px;cursor:pointer;white-space:nowrap}.ch-op:hover{color:var(--gold);border-color:var(--gold)}
+.ch-rounds{display:flex;flex-direction:column;gap:2px;margin:4px 0}
+.ch-rounds>div{display:grid;grid-template-columns:110px 1fr auto 70px;gap:10px;align-items:center;padding:5px 10px;border-left:4px solid;font-size:13px}
+.ch-rounds>div.w{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)}.ch-rounds>div.l{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,transparent)}
+.ch-rounds small{font:600 10px var(--f-mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}.ch-rounds b{font-family:var(--f-mono);text-align:right}
+.ch-ex1{grid-column:1/-1}
+@media (max-width:600px){.ch-rounds>div{grid-template-columns:70px 1fr auto;}.ch-rounds>div>span.muted{display:none}}
+/* the rounds panel stays in view inside a table that scrolls sideways on a phone */
+.ch-ex td>.ch-rounds{position:sticky;left:0;max-width:calc(100vw - 72px)}
+@media (max-width:600px){.ch-rounds>div{grid-template-columns:84px 1fr auto;gap:6px;padding:5px 8px}.ch-rounds small{font-size:9px}}
+@media (max-width:600px){.ch-t.d2 th:nth-child(4),.ch-t.d2 td:nth-child(4){display:none}.ch-t.d2 small.muted{display:none}.ch-ex td>.ch-rounds{max-width:calc(100vw - 100px)}}
+.ch-t.d2 tbody tr:not(.ch-ex){cursor:pointer}
+@media (max-width:600px){.ch-t.d2 th:nth-child(5),.ch-t.d2 td:nth-child(5){display:none}.ch-t.d2 tr.ch-ex td{display:table-cell}}

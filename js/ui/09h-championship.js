@@ -63,38 +63,40 @@ function chBout(A, B, T, detail){
 }
 const gaussR = (m, s) => { let u = 0, v = 0; while(!u) u = Math.random(); while(!v) v = Math.random(); return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 // Swiss pairing: same record together, no rematch if it can be helped; an odd one out gets a bye (a win)
-function chSwiss(P, R, key, T){
+function chSwiss(P, R, key, T, day, rnd){
+  const H = (l, x) => (T.hist[l] = T.hist[l] || []).push(x);
   const L = P.slice().sort((a, b) => R.get(b.license)[key] - R.get(a.license)[key] || Math.random() - 0.5), out = [];
   while(L.length > 1){ const a = L.shift(); let j = L.findIndex(b => !R.get(a.license).opp.includes(b.license)); if(j < 0) j = 0; out.push([a, L.splice(j, 1)[0]]); }
-  if(L.length) { const b = R.get(L[0].license); b[key]++; b.bye = (b.bye || 0) + 1; }
-  out.forEach(([a, b]) => { const x = chBout(a, b, T, false), rw = R.get(x.w.license), rl = R.get(x.l.license); rw[key]++; rl[key === 'w1' ? 'l1' : 'l2']++; rw.opp.push(x.l.license); rl.opp.push(x.w.license); });
+  if(L.length) { const b = R.get(L[0].license); b[key]++; b.bye = (b.bye || 0) + 1; H(L[0].license, [day, rnd, null, 1]); }
+  out.forEach(([a, b]) => { const x = chBout(a, b, T, false), rw = R.get(x.w.license), rl = R.get(x.l.license); rw[key]++; rl[key === 'w1' ? 'l1' : 'l2']++; rw.opp.push(x.l.license); rl.opp.push(x.w.license); H(x.w.license, [day, rnd, x.l.license, 1]); H(x.l.license, [day, rnd, x.w.license, 0]); });
 }
 function champYear(prev, ed, add){
   if(ed % CH_EVERY) return;
   const pool = HUNTERS.filter(chOk); if(pool.length < 24) return;
   const frac = 0.1 + Math.random() * 0.4; let ent = pool.filter(() => Math.random() < frac); if(ent.length < 16) ent = pool.slice().sort(() => Math.random() - 0.5).slice(0, 16);
-  const T = {known: new Set(), inj: {}}, R = new Map(ent.map(h => [h.license, {w1: 0, l1: 0, w2: 0, l2: 0, opp: []}]));
+  const T = {known: new Set(), inj: {}, hist: {}}, R = new Map(ent.map(h => [h.license, {w1: 0, l1: 0, w2: 0, l2: 0, opp: []}]));
   // day 1: everyone but the ★★★, three rounds, two wins to go on
   const d1 = ent.filter(h => hStars(h) < 3), stars = ent.filter(h => hStars(h) >= 3);
-  for(let i = 0; i < 3; i++) chSwiss(d1, R, 'w1', T);
+  for(let i = 0; i < 3; i++) chSwiss(d1, R, 'w1', T, 1, i + 1);
   const through = d1.filter(h => R.get(h.license).w1 >= 2);
   // day 2: Swiss rounds, the number set by the field
   const D2 = through.concat(stars); D2.forEach(h => R.get(h.license).opp = []);
   const nR = Math.min(7, Math.max(4, Math.ceil(Math.log2(Math.max(2, D2.length)))));
-  for(let i = 0; i < nR; i++) chSwiss(D2, R, 'w2', T);
+  for(let i = 0; i < nR; i++) chSwiss(D2, R, 'w2', T, 2, i + 1);
   const res = h => { const o = R.get(h.license).opp.map(l => R.get(l)).filter(Boolean); return o.length ? o.reduce((a, x) => a + x.w2 / Math.max(1, x.w2 + x.l2), 0) / o.length : 0; };
   const stand = D2.map(h => ({h, w: R.get(h.license).w2, l: R.get(h.license).l2, res: res(h)})).sort((a, b) => b.w - a.w || b.res - a.res || chPow(b.h) - chPow(a.h));
   // day 3: the top cut, best of three; with a big enough field the four best campaigns wait in the quarter-finals
   const cut = stand.length >= 24 ? 12 : 8, seeds = stand.slice(0, cut).map(x => x.h), M = [];
   const bo3 = (a, b, rd) => { const g = []; let wa = 0, wb = 0; while(wa < 2 && wb < 2){ const x = chBout(a, b, T, true); g.push({w: x.w.license, how: x.how, ex: x.ex}); if(x.w === a) wa++; else wb++; }
-    const w = wa > wb ? a : b; M.push({rd, a: a.license, b: b.license, s: [wa, wb], w: w.license, g}); return w; };
+    const w = wa > wb ? a : b; M.push({rd, a: a.license, b: b.license, s: [wa, wb], w: w.license, g});
+    (T.hist[a.license] = T.hist[a.license] || []).push([3, rd, b.license, w === a ? 1 : 0, `${wa}–${wb}`]); (T.hist[b.license] = T.hist[b.license] || []).push([3, rd, a.license, w === b ? 1 : 0, `${wb}–${wa}`]); return w; };
   let qf;
   if(cut === 12){ const r1 = [[4, 11], [5, 10], [6, 9], [7, 8]].map(([i, j]) => bo3(seeds[i], seeds[j], 'Round of 12')); qf = [[seeds[0], r1[3]], [seeds[3], r1[0]], [seeds[1], r1[2]], [seeds[2], r1[1]]]; }
   else qf = [[seeds[0], seeds[7]], [seeds[3], seeds[4]], [seeds[1], seeds[6]], [seeds[2], seeds[5]]];
   const q = qf.map(([a, b]) => bo3(a, b, 'Quarter-final')), sf = [bo3(q[0], q[1], 'Semi-final'), bo3(q[2], q[3], 'Semi-final')], champ = bo3(sf[0], sf[1], 'Final');
   const runner = sf[0] === champ ? sf[1] : sf[0];
   // what it leaves behind: names, fame, and a school's gates crowded for the next four years
-  champ.rp = (champ.rp || 0) + 150; champ.titles = (champ.titles || 0) + 1; runner.rp = (runner.rp || 0) + 70;
+  champ.rp = (champ.rp || 0) + 150; champ.titles = (champ.titles || 0) + 1; runner.rp = (runner.rp || 0) + 70; runner.ru = (runner.ru || 0) + 1;
   seeds.forEach(h => { if(h !== champ && h !== runner) h.rp = (h.rp || 0) + 25; });
   const sc = typeof schOf === 'function' && champ.school && schOf(champ.school);
   if(sc && sc.st !== 'closed') sc.champ = {ed, lic: champ.license};
@@ -102,9 +104,9 @@ function champYear(prev, ed, add){
   add(champ, 'champ', `${champ.name} wins the Hunter Championship at Heaven's Arena, ${fin.s[0] > fin.s[1] ? fin.s.join('–') : fin.s.slice().reverse().join('–')} over ${runner.name} in the final${champ.titles > 1 ? `: a ${['', '', 'second', 'third', 'fourth', 'fifth'][champ.titles] || champ.titles + 'th'} title` : ''}. ${ent.length} Hunters signed up.${sc && sc.st !== 'closed' ? ` Applicants line up at the gates of ${sc.name}.` : ''}`, 9, runner);
   WORLD.champs = WORLD.champs || [];
   WORLD.champs.push({ed, n: ent.length, frac: Math.round(frac * 100), stars: stars.map(h => h.license),
-    d1: d1.map(h => [h.license, R.get(h.license).w1, R.get(h.license).l1]), d2: stand.map(x => [x.h.license, x.w, x.l, Math.round(x.res * 100)]), nR, cut, m: M, champ: champ.license, runner: runner.license, school: sc ? sc.id : null});
+    d1: d1.map(h => [h.license, R.get(h.license).w1, R.get(h.license).l1]), d2: stand.map(x => [x.h.license, x.w, x.l, Math.round(x.res * 100)]), nR, cut, m: M, hist: T.hist, champ: champ.license, runner: runner.license, school: sc ? sc.id : null});
   // only the last few keep every bout; older ones keep the podium and the top cut
-  WORLD.champs.slice(0, -6).forEach(c => { if(c.d1){ delete c.d1; c.d2 = (c.d2 || []).slice(0, c.cut); (c.m || []).forEach(m => m.g.forEach(g => delete g.ex)); } });
+  WORLD.champs.slice(0, -6).forEach(c => { if(c.d1){ delete c.d1; delete c.hist; c.d2 = (c.d2 || []).slice(0, c.cut); (c.m || []).forEach(m => m.g.forEach(g => delete g.ex)); } });
 }
 // a school that produced the champion draws more students until the next championship
 const schChampW = (sid, ed) => { const s = sid && typeof schOf === 'function' && schOf(sid); return s && s.champ && ed - s.champ.ed < CH_EVERY ? 2.2 : 1; };
@@ -118,6 +120,13 @@ function champListHtml(){
       return `<tr><td>${ordinal(c.ed)}</td><td>${hl(c.champ)}${s ? `<br><small class="muted">${esc(capS(s.name))}</small>` : ''}</td><td>${f ? `${Math.max(...f.s)}–${Math.min(...f.s)} over ` : ''}${hl(c.runner)}</td><td class="num">${c.n}</td><td><button type="button" class="btn small" data-champ="${c.ed}">Open ›</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 let CH_DAY = 3;
+// who someone met, round by round: like the expanded row of a standings table
+function chRoundsHtml(c, lic){
+  const L = (c.hist || {})[lic] || []; if(!L.length) return '<p class="muted">No record of the rounds.</p>';
+  const r1 = new Map((c.d1 || []).map(x => [x[0], `${x[1]}–${x[2]}`])), r2 = new Map((c.d2 || []).map(x => [x[0], `${x[1]}–${x[2]}`]));
+  const nm = l => { const h = hLic(l); return h ? `<a data-hunter="${esc(h.license)}">${esc(h.name)}</a>${hStars(h) ? ` <span class="stars">${starStr(hStars(h))}</span>` : ''}` : '—'; };
+  return `<div class="ch-rounds">${L.map(([d, r, o, w, sc]) => `<div class="${w ? 'w' : 'l'}"><small>${d === 3 ? esc(r) : `Day ${d} · R${r}`}</small><span>${o ? nm(o) : '<span class="muted">bye</span>'}</span><span class="muted">${o ? (d === 1 ? r1.get(o) : d === 2 ? r2.get(o) : '') || '' : ''}</span><b>${w ? 'W' : 'L'}${sc ? ' ' + sc : ''}</b></div>`).join('')}</div>`;
+}
 function openChamp(ed){
   const c = (WORLD.champs || []).find(x => x.ed === +ed); if(!c) return;
   const hl = l => { const h = hLic(l); return h ? `<a data-hunter="${esc(h.license)}">${esc(h.name)}</a>${hStars(h) ? ` <span class="stars">${starStr(hStars(h))}</span>` : ''}` : '—'; };
@@ -125,9 +134,9 @@ function openChamp(ed){
   const d1 = c.d1 ? (() => { const L = c.d1.slice().sort((a, b) => b[1] - a[1]), go = L.filter(x => x[1] >= 2);
     return `<p class="muted">${c.d1.length} Hunters fought three bouts; two wins sent them on. ${c.stars.length} ★★★ Hunter${c.stars.length === 1 ? '' : 's'} waited for day 2.</p>
       <div class="hcard"><div><small>Signed up</small><b>${c.n}</b></div><div><small>3–0</small><b>${L.filter(x => x[1] === 3).length}</b></div><div><small>2–1</small><b>${L.filter(x => x[1] === 2).length}</b></div><div><small>Went home</small><b>${L.length - go.length}</b></div></div>
-      <details class="ch-more"><summary>Everyone, by record</summary><div class="ch-list">${L.map(x => `<span class="${x[1] >= 2 ? '' : 'muted'}">${hl(x[0])} <b>${rec(x[1], x[2])}</b></span>`).join('')}</div></details>`; })() : '<p class="muted">The record of the first day has faded.</p>';
+      <details class="ch-more"><summary>Everyone, by record</summary><div class="ch-list">${L.map(x => `<span class="${x[1] >= 2 ? '' : 'muted'}">${hl(x[0])} <b>${rec(x[1], x[2])}</b>${c.hist ? ` <button type="button" class="ch-op" data-chp1="${esc(x[0])}" aria-label="Rounds">›</button>` : ''}</span>`).join('')}</div></details>`; })() : '<p class="muted">The record of the first day has faded.</p>';
   const d2 = `<p class="muted">${c.nR} Swiss rounds: each round, Hunters with the same record meet. Ties are broken by the strength of the opponents faced. The top ${c.cut} go to day 3${c.cut === 12 ? ', and the first four wait in the quarter-finals' : ''}.</p>
-    <div class="tablebox"><table class="hatable ch-t"><thead><tr><th class="num">#</th><th>Hunter</th><th class="num">Record</th><th class="num" title="Opponents' win rate on day 2">Opp.</th></tr></thead><tbody>${(c.d2 || []).map((x, i) => `<tr class="${i < c.cut ? 'ch-in' : ''}"><td class="num">${i + 1}</td><td>${hl(x[0])}${c.stars.includes(x[0]) ? ' <small class="muted">from day 2</small>' : ''}${c.cut === 12 && i < 4 ? ' <small class="ch-bye">bye</small>' : ''}</td><td class="num">${rec(x[1], x[2])}</td><td class="num">${x[3]}%</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="tablebox"><table class="hatable ch-t d2"><thead><tr><th class="num">#</th><th>Hunter</th><th class="num">Record</th><th class="num" title="Opponents' win rate on day 2">Opp.</th><th></th></tr></thead><tbody>${(c.d2 || []).map((x, i) => `<tr class="${i < c.cut ? 'ch-in' : ''}"><td class="num">${i + 1}</td><td>${hl(x[0])}${c.stars.includes(x[0]) ? ' <small class="muted">from day 2</small>' : ''}${c.cut === 12 && i < 4 ? ' <small class="ch-bye">bye</small>' : ''}</td><td class="num">${rec(x[1], x[2])}</td><td class="num">${x[3]}%</td><td>${c.hist ? `<button type="button" class="ch-op" data-chp="${esc(x[0])}" aria-label="Rounds">Rounds ›</button>` : ''}</td></tr><tr class="ch-ex" hidden><td colspan="5"></td></tr>`).join('')}</tbody></table></div>`;
   const rounds = ['Round of 12', 'Quarter-final', 'Semi-final', 'Final'].filter(r => (c.m || []).some(m => m.rd === r));
   const d3 = rounds.map(r => `<div class="section-h">${r === 'Final' ? 'The final' : r + 's'}</div>${c.m.filter(m => m.rd === r).map(m => `<div class="ch-m${r === 'Final' ? ' fin' : ''}"><div class="ch-mh"><span class="${m.w === m.a ? 'win' : ''}">${hl(m.a)}</span><b>${m.s[0]}–${m.s[1]}</b><span class="${m.w === m.b ? 'win' : ''}">${hl(m.b)}</span></div>
     ${m.g.map((g, i) => `<details class="ch-g"><summary>Game ${i + 1}: ${esc((hLic(g.w) || {}).name || '')}, by ${g.how}</summary>${(g.ex || []).length ? `<ul>${g.ex.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="muted">No account kept.</p>'}</details>`).join('')}</div>`).join('')}`).join('');
@@ -138,9 +147,16 @@ function openChamp(ed){
       <div style="display:flex;gap:8px;align-items:center"><button class="btn" id="mClose">Close</button></div></div>
     <div class="seg ch-days" role="group" aria-label="Day">${tab(1, 'Day 1 · Opening')}${tab(2, 'Day 2 · Swiss')}${tab(3, 'Day 3 · Top cut')}</div>
     <div id="chD1"${CH_DAY === 1 ? '' : ' hidden'}>${d1}</div><div id="chD2"${CH_DAY === 2 ? '' : ' hidden'}>${d2}</div><div id="chD3"${CH_DAY === 3 ? '' : ' hidden'}>${d3}</div></div>`);
-  $('mClose').onclick = closeModal;
+  $('mClose').onclick = closeModal; CH_CUR = c;
 }
+let CH_CUR = null;
 document.addEventListener('click', e => {
   const o = e.target.closest && e.target.closest('[data-champ]'); if(o){ openChamp(o.dataset.champ); return; }
+  // the whole row opens the rounds too (the button may be off-screen on a phone)
+  const row = e.target.closest && !e.target.closest('a') && e.target.closest('.ch-t.d2 tbody tr:not(.ch-ex)');
+  const p = (e.target.closest && e.target.closest('[data-chp]')) || (row && row.querySelector('[data-chp]'));
+  if(p && CH_CUR){ const tr = p.closest('tr').nextElementSibling; if(tr){ if(tr.hidden){ tr.firstElementChild.innerHTML = chRoundsHtml(CH_CUR, p.dataset.chp); tr.hidden = false; p.textContent = 'Rounds ˅'; } else { tr.hidden = true; p.textContent = 'Rounds ›'; } } return; }
+  const p1 = e.target.closest && e.target.closest('[data-chp1]');
+  if(p1 && CH_CUR){ const sp = p1.closest('span'), nx = sp.nextElementSibling; if(nx && nx.classList.contains('ch-ex1')){ nx.remove(); p1.textContent = '›'; } else { const d = document.createElement('div'); d.className = 'ch-ex1'; d.innerHTML = chRoundsHtml(CH_CUR, p1.dataset.chp1); sp.after(d); p1.textContent = '˅'; } return; }
   const d = e.target.closest && e.target.closest('[data-chday]'); if(d){ CH_DAY = +d.dataset.chday; document.querySelectorAll('[data-chday]').forEach(b => b.setAttribute('aria-pressed', b === d)); [1, 2, 3].forEach(k => { const x = $('chD' + k); if(x) x.hidden = k !== CH_DAY; }); }
 });
