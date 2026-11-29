@@ -646,6 +646,38 @@ function nenEfficiency(nat){
   });
   return out;
 }
+// --- keeping a Hatsu coherent: who it works on, what it does, and which vows and weaknesses can apply ---
+const NEN_OTHER = /\b(target|attacker|whoever|opponent|enemy|enemies|them|someone|anyone)\b/i;
+const nenRestores = C => !!C && /heal|wounds|restor|mend|cure|regenerat/i.test(C[0] + ' ' + C[2]);
+const nenSelfFx = C => !!C && /\bthe user\b/.test(C[2]) && !NEN_OTHER.test(C[2]);   // an effect that works on the user alone
+const nenSelfOnly = (B, C) => (B[2] === 'Self' && (!C || !NEN_OTHER.test(C[2]))) || nenSelfFx(C);
+function nenFits(B, C, formCat){
+  if(!C) return true;
+  if(nenRestores(C) && formCat === 'Enhancement' && B[2] !== 'Self') return false;    // a punch that heals is a contradiction
+  if(B[2] === 'Self' && /\b(whoever carries|plants|on the target)\b/i.test(C[2])) return false;
+  if(formCat === 'Manipulation' && nenSelfFx(C)) return false;   // a puppet string that only helps the puppeteer
+  return true;
+}
+function nenVowOk(v, B, C){
+  const self = nenSelfOnly(B, C), t = v[0];
+  if(self && /target|someone|insulted|taller|hurt the user|beaten the user|apologise|gift/i.test(t)) return false;
+  if(B[2] === 'Self' && /within 5 metres|physical contact first/i.test(t)) return false;
+  if(/protect themselves, only others/i.test(t) && self) return false;
+  return true;
+}
+const NEN_RANGE_WEAK = {Self: 'it leaves the user drained once it ends', Contact: 'the user has to get within arm\'s reach first', Close: 'it barely reaches past a few strides'};
+// --- names in the spirit of the manga: playful doubles, everyday compounds, solemn vows, or a poetic title ---
+const NEN_PLAY_X = ['Bubble', 'Snap', 'Tick', 'Hop', 'Pop', 'Drip', 'Zip', 'Fizz', 'Tap', 'Spin', 'Wink', 'Bounce', 'Purr', 'Clink', 'Flutter', 'Peek', 'Ring', 'Tumble', 'Pitter', 'Wobble'];
+const NEN_PLAY_N = ['Party', 'Parade', 'Mail', 'Garden', 'Dance', 'Feast', 'Post', 'Picnic', 'Circus', 'Theater', 'Shop', 'Club', 'Toy Box', 'Lesson', 'Tea Time', 'Holiday', 'Playground', 'Delivery'];
+const NEN_SOL = ['Judgment', 'Mercy', 'Oath', 'Vigil', 'Sovereign', 'Penance', 'Absolution', 'Sentence', 'Covenant', 'Witness', 'Martyr', 'Verdict', 'Litany', 'Tribute'];
+const NEN_CAGE = ['Jail', 'Cage', 'Lock', 'Prison', 'Snare', 'Shackle'];
+function nenAlias(rng, a, A, B, C){
+  const tone = (a.charisma || 50) > 64 && rng() < 0.55 ? 'play' : (a.strategy || 50) + (a.intelligence || 50) > 130 && rng() < 0.5 ? 'sol' : rng() < 0.3 ? 'play' : rng() < 0.4 ? 'sol' : 'poem';
+  if(C && /Binding|Locking|Sealing|Trapping|Chaining|Holding|Caging|Pinning/i.test(C[0]) && rng() < 0.5) return `${B[0]} ${rng.pick(NEN_CAGE)}`;
+  if(tone === 'play'){ const x = rng.pick(NEN_PLAY_X); return rng() < 0.5 ? `${x} ${x} ${B[0]}` : `${A[0]} ${rng.pick(NEN_PLAY_N)}`; }
+  if(tone === 'sol') return rng() < 0.6 ? `${rng.pick(NEN_SOL)} ${B[0]}` : `${B[0]} of ${rng.pick(NEN_SOL)}`;
+  return rng() < 0.65 ? `${rng.pick(NEN_ADJ)} ${rng.pick(NEN_NOUN)}` : `${rng.pick(NEN_NOUN)} of the ${rng.pick(NEN_ADJ).replace(/'s$/, '')} ${B[0]}`;
+}
 function generateNen(S, c, used){
   let h = 0; for(const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const rng = makeRng((S.seed ^ h ^ 0x9e3779b9) >>> 0);
@@ -675,13 +707,14 @@ function generateNen(S, c, used){
     const B = rng.pick(NEN_B.filter(f => f[1] === formCat));
     const A = rng.pick(NEN_A.filter(x => x[1].includes(cat) || x[1].includes(formCat)));
     const fits = x => (x[1].includes(cat) || x[1].includes(formCat)) && !(NEN_CLASH[x[0]] || []).includes(A[0]) && (!NEN_ONLY[x[0]] || NEN_ONLY[x[0]].includes(A[0]));
-    const Cs = NEN_C.filter(fits);
-    const C = Cs.length && rng() < 0.65 ? rng.pick(Cs) : null;
+    const Cs = NEN_C.filter(x => fits(x) && nenFits(B, x, formCat));
+    // an ability that only makes a thing is thin: most have an effect, and conjured or controlling ones always do
+    const C = Cs.length && (['Conjuration', 'Manipulation', 'Specialization'].includes(formCat) || rng() < 0.85) ? rng.pick(Cs) : null;
     const name = [A[0], B[0], C && C[0]].filter(Boolean).join(' ');
     if(A[0] === B[0] || (C && (C[0] === A[0] || C[0] === B[0]))) continue;
     if(used.has(name) && t < 29) continue;
     used.add(name);
-    const vows = rng() < 0.6 ? rng.shuffle(NEN_VOWS.slice()).slice(0, rng() < 0.3 ? 2 : 1) : [];
+    const vows = rng() < 0.6 ? rng.shuffle(NEN_VOWS.filter(v => nenVowOk(v, B, C))).slice(0, rng() < 0.3 ? 2 : 1) : [];
     const vowBonus = vows.reduce((s, v) => s + v[1], 0);
     const secondary = formCat !== cat ? formCat : null;
     const effPenalty = secondary ? (100 - eff[secondary]) * 0.3 : 0;
@@ -692,7 +725,7 @@ function generateNen(S, c, used){
     const art = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
     const a0 = A[0].toLowerCase(), b0 = B[0].toLowerCase();
     const verb = rng.pick({
-      Enhancement: [`Reinforces the user's ${b0} with aura that behaves like ${a0}`, `Charges the user's ${b0} with the force of ${a0}`, `Turns every ${b0} strike into a blow of pure ${a0}`],
+      Enhancement: [`Fills the user's ${b0} with aura that hits like ${a0}`, `Charges the user's ${b0} with the force of ${a0}`, `Hardens the user's ${b0} with aura as heavy as ${a0}`],
       Transmutation: B[0] === 'Aura' ? [`Changes the user's aura into ${a0}`, `Gives the user's aura every property of ${a0}`] : [`Changes the user's aura into ${a0} and shapes it as ${art(b0)}`, `Wraps the user in ${a0}-like aura that takes the form of ${art(b0)}`, `Lets the user grow ${art(b0)} of living ${a0}`],
       Emission: [`Launches ${a0}-charged aura away from the body as ${art(b0)}`, `Fires ${a0} from the body in the shape of ${art(b0)}`, `Sets loose ${art(b0)} of ${a0}`],
       Conjuration: [`Materializes ${art(b0)} made of ${a0}`, `Calls up ${art(b0)} of solid ${a0}`, `Conjures a lasting ${b0} of ${a0}`],
@@ -700,16 +733,18 @@ function generateNen(S, c, used){
       Specialization: [`A unique ability built on ${art(a0)} ${b0}`, `Turns ${art(a0)} ${b0} into a rule the target must obey`, `Lets the user strike a deal through ${art(a0)} ${b0}, and collect`, `Rewrites one small part of reality through ${art(a0)} ${b0}`]
     }[formCat]);
     ability = {
-      alias: rng() < 0.5 ? `${rng.pick(NEN_ADJ)} ${rng.pick(NEN_NOUN)}` : `${rng.pick(NEN_NOUN)} of the ${rng.pick(NEN_ADJ).replace(/'s$/, '')} ${A[0]}`,
+      alias: nenAlias(rng, a, A, B, C),
       name, keywords: [A[0], B[0]].concat(C ? [C[0]] : []), primary: cat, secondary,
-      description: `${verb}${C ? (formCat === 'Manipulation' || formCat === 'Specialization' ? '; it ' : ' that ') + C[2] : ''}. It is ${A[3]}.`,
+      // three beats: what it is, what it does in a fight, and when it is at its best
+      description: `${verb}.${C ? ` ${rng.pick(nenSelfOnly(B, C) ? ['Once it is up, it', 'While it lasts, it', 'In a fight, it'] : formCat === 'Manipulation' ? ['Once it has hold of someone, it', 'When it lands, it', 'In a fight, it'] : ['When it lands, it', 'In a fight, it', 'Used well, it'])} ${C[2]}.` : ''} It is ${A[3]}.`,
       activation: `Activated by ${rng.pick(B[3].split('|'))}.`, range: B[2], duration: B[4], cost,
       cooldown: cost === 'Very high' ? 'Needs a full night of rest before reuse' : cost === 'High' ? 'About 10 minutes of Zetsu to recover' : cost === 'Moderate' ? 'A minute of steady breathing' : 'Can be reused almost immediately',
       power, accuracy,
       effect: C ? C[2].charAt(0).toUpperCase() + C[2].slice(1) + '.' : `Raw ${A[0].toLowerCase()} force with no added effect.`,
-      weakness: A[2].charAt(0).toUpperCase() + A[2].slice(1) + '.',
+      // the concept's weakness, unless it speaks of a target this ability never touches
+      weakness: (w0 => w0.charAt(0).toUpperCase() + w0.slice(1) + '.')(nenSelfOnly(B, C) && NEN_OTHER.test(A[2]) ? (C ? `it can be undone by ${C[3]}` : NEN_RANGE_WEAK[B[2]] || 'it is slow to start') : A[2]),
       vows: vows.map(v => ({text: v[0], bonus: v[1]})),
-      counterplay: [C ? C[3] : null, A[2], vows[0] ? 'exploiting the vow: ' + vows[0][0].toLowerCase() : null].filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join('; ') + '.'
+      counterplay: [C ? C[3] : null, nenSelfOnly(B, C) && NEN_OTHER.test(A[2]) ? null : A[2], vows[0] ? 'exploiting the vow: ' + vows[0][0].toLowerCase() : null].filter(Boolean).map(x => x.charAt(0).toUpperCase() + x.slice(1)).join('; ') + '.'
     };
   }
   // each person's own shape: the natural category stays at 100, the others lean up to ±10 with the body and mind behind them
