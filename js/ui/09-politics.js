@@ -268,7 +268,7 @@ const yrs = x => x.from != null && x.to != null ? (x.from === x.to ? ordinal(x.f
 const ROLE_SHORT = r => r === 'Chairman' ? 'Chairman' : r === 'Vice-Chairman' ? 'Vice-Chairman' : r;
 // "Former Monkey", "Former Vice-Chairman ×2" — the current seat is not a former one
 // career lines: what kind of event each one is (older saves are read from the text)
-const CAREER_IC = {law:'¶', disc:'◇', crew:'⚑', feud:'⚔', arena:'◈', relic:'⚱', case:'§', school:'⛩', pupil:'⛩', wed:'⚭', reunion:'⇄', memorial:'❖', zodiac:'✧', chair:'♛', elder:'✪', election:'⚖', promo:'★', nen:'✦', exped:'▲', rival:'⚔', bond:'∞', death:'✝', missing:'?', retire:'◐', avenge:'✝', epilogue:'✓', debut:'+', duty:'◆', award:'✪', scandal:'!', hunt:'⌖', crisis:'⚠', regional:'⌂', origin:'◉'};
+const CAREER_IC = {champ:'✪', law:'¶', disc:'◇', crew:'⚑', feud:'⚔', arena:'◈', relic:'⚱', case:'§', school:'⛩', pupil:'⛩', wed:'⚭', reunion:'⇄', memorial:'❖', zodiac:'✧', chair:'♛', elder:'✪', election:'⚖', promo:'★', nen:'✦', exped:'▲', rival:'⚔', bond:'∞', death:'✝', missing:'?', retire:'◐', avenge:'✝', epilogue:'✓', debut:'+', duty:'◆', award:'✪', scandal:'!', hunt:'⌖', crisis:'⚠', regional:'⌂', origin:'◉'};
 function careerKind(x){
   const t = x.text || '';
   if(/\ban Elder\b|Elder of the Association/.test(t)) return 'elder';
@@ -615,7 +615,8 @@ function hunterYear(prev){
   chroniclesYear(prev, ed, add, items);   // cases, schools, the ones who stopped waiting
   politicsYear(ed, add, items);
   if(typeof worldMoreYear === 'function') worldMoreYear(prev, ed, add);
-  try { if(typeof lawsYear === 'function') lawsYear(ed, add); } catch(e){ console.error(e); }   // discoveries, crews, feuds, the arena
+  try { if(typeof lawsYear === 'function') lawsYear(ed, add); } catch(e){ console.error(e); }
+  try { if(typeof champYear === 'function') champYear(prev, ed, add); } catch(e){ console.error(e); }   // discoveries, crews, feuds, the arena
   regionalYear(ed, items);
   // promotions: earned points open the door, but only while there is room at that rank
   calibrateStars();
@@ -650,7 +651,7 @@ function hunterYear(prev){
       `A hundred exams produced one ${h.name}. The Centennial Star of the ${nth} is gone, at ${age}, and the Association observes a minute of silence.`])});
   });
   try { statsYear(prev, ed, items); } catch(e){ console.error(e); }
-  const STORY = ['law','disc','crew','feud','arena','wed','reunion','memorial','crisis','hunt','exped','bond','rival','election','zodiac','regional','case','school','relic'];   // ongoing stories are always kept
+  const STORY = ['champ','law','disc','crew','feud','arena','wed','reunion','memorial','crisis','hunt','exped','bond','rival','election','zodiac','regional','case','school','relic'];   // ongoing stories are always kept
   items.forEach((it, i) => { it.i = i; });   // remember the order things happened in
   const srt = items.sort((x, y) => y.rank - x.rank), keep = srt.slice(0, 30).concat(srt.slice(30).filter(i => STORY.includes(i.kind))), rest = srt.slice(30).filter(i => ['life','nen','job','fail','award','scandal'].includes(i.kind));
   for(let i = rest.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
@@ -753,7 +754,7 @@ function renderWorld(){
 document.addEventListener('click', e => { const g = e.target.closest('[data-gosec]'); if(g){ showTab(g.dataset.gosec); window.scrollTo(0, 0); } });
 function bulletinHtml(b){
   if(!b) return '';
-  const ic = {law:'¶', disc:'◇', crew:'⚑', feud:'⚔', arena:'◈', relic:'⚱', case:'§', school:'⛩', pupil:'⛩', wed:'⚭', reunion:'⇄', memorial:'❖', origin:'◉', regional:'⌂', election:'⚖', zodiac:'✧', death:'✝', missing:'?', retire:'◐', promo:'★', job:'·', fail:'·', duty:'◆', debut:'+', epilogue:'✓', life:'♦', nen:'✦', scandal:'!', award:'✪', rival:'⚔', hunt:'⌖', exped:'▲', bond:'∞', crisis:'⚠', avenge:'✝', place:'◈'};
+  const ic = {champ:'✪', law:'¶', disc:'◇', crew:'⚑', feud:'⚔', arena:'◈', relic:'⚱', case:'§', school:'⛩', pupil:'⛩', wed:'⚭', reunion:'⇄', memorial:'❖', origin:'◉', regional:'⌂', election:'⚖', zodiac:'✧', death:'✝', missing:'?', retire:'◐', promo:'★', job:'·', fail:'·', duty:'◆', debut:'+', epilogue:'✓', life:'♦', nen:'✦', scandal:'!', award:'✪', rival:'⚔', hunt:'⌖', exped:'▲', bond:'∞', crisis:'⚠', avenge:'✝', place:'◈'};
   const BRIEF = ['job', 'life', 'fail', 'nen'];
   const oldK = it => /election is called|new election|abdicates/.test(it.text) ? 0 : /rounds of voting/.test(it.text) ? 1 : /elected Chairman/.test(it.text) ? 2 : it.kind === 'zodiac' && /new Zodiac/.test(it.text) ? 3 : 4;   // bulletins saved before the order was kept
   const ix = new Map(b.items.map((it, i) => [it, it.i ?? (oldK(it) * 1000 + i)])), byTime = (x, y) => ix.get(x) - ix.get(y), byRank = (x, y) => y.rank - x.rank;
@@ -787,7 +788,7 @@ function bulletinHtml(b){
   const sec = (title, list, body) => list.length ? `<section class="bn-sec"><h5>${title}</h5>${body || list.map(row).join('')}</section>` : '';
   const take = f => { const l = items.filter(it => !used.has(it) && f(it)); l.forEach(it => used.add(it)); return l; };
   const assoc = take(it => ['origin', 'election', 'zodiac', 'regional', 'law'].includes(it.kind) || (it.kind === 'award' && /Elder/.test(it.text))).sort(byTime);
-  const world = take(it => ['exped', 'crisis', 'hunt', 'place', 'disc', 'arena'].includes(it.kind)).sort(byTime);
+  const world = take(it => ['champ', 'exped', 'crisis', 'hunt', 'place', 'disc', 'arena'].includes(it.kind)).sort(byTime);
   // a crisis produces many similar reports: the first few stay, the rest fold away
   const crisisMore = world.filter(it => it.kind === 'crisis').slice(4); const worldShown = world.filter(it => !crisisMore.includes(it));
   // a Hunter who turns up alive is good news, not a loss

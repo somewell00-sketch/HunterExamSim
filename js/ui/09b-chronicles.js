@@ -222,7 +222,7 @@ function schoolsYear(ed, add, items){
     let m = par.length && Math.random() < 0.5 ? pickR(par) : null;
     if(!m){ if(Math.random() >= 0.3) return;
       const P = act.filter(x => x !== h && canTeach(x) && free(x));
-      const w = x => (x.nen.category === h.nen.category ? 4 : 0.4) * (1 + hStars(x)) ** 2 * (1 + (x.rp || 0) / 1500) * (x.school ? 1.5 : 1) * (schHead(schOf(x.school)) && schHead(schOf(x.school)).lic === x.license ? 1.5 : 1) * (homeOf(x) === homeOf(h) ? 1.5 : 1) * (x.career === h.career ? 1.4 : 1) * relTeach(x);
+      const w = x => (x.nen.category === h.nen.category ? 4 : 0.4) * (1 + hStars(x)) ** 2 * (1 + (x.rp || 0) / 1500) * (x.school ? 1.5 : 1) * (schHead(schOf(x.school)) && schHead(schOf(x.school)).lic === x.license ? 1.5 : 1) * (homeOf(x) === homeOf(h) ? 1.5 : 1) * (x.career === h.career ? 1.4 : 1) * (typeof schChampW === 'function' ? schChampW(x.school, ed) : 1) * relTeach(x);
       m = P.length ? wpickM(P, w) : null; }
     if(!m) return;
     const s = schOf(m.school), sOpen = s && s.st !== 'closed';

@@ -1168,3 +1168,11 @@ b,strong{font-weight:700}
 .fst>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--fg) 10%,transparent);font-size:13.5px;line-height:1.5}
 .fst>div>span:first-child{font:600 10px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-top:4px}
 @media (max-width:600px){.fst>div{grid-template-columns:1fr;gap:2px}}
+/* the Hunter Championship */
+.ch-days{margin:0 0 12px}
+.ch-t tr.ch-in td{background:color-mix(in srgb,var(--gold) 7%,transparent)}
+.ch-bye{font:600 10px var(--f-mono);color:var(--gold);border:1px solid var(--gold);padding:0 4px;margin-left:4px}
+.ch-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px;font-size:13px;margin-top:8px}
+.ch-m{border:1px solid var(--line);padding:10px 12px;margin-bottom:8px}.ch-m.fin{border:2px solid var(--gold)}
+.ch-mh{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:6px}.ch-mh>span:last-child{text-align:right}.ch-mh .win a{font-weight:700}.ch-mh b{font:700 15px var(--f-mono)}
+.ch-g{font-size:13px;margin-top:4px}.ch-g summary{cursor:pointer;color:var(--muted)}.ch-g ul{margin:6px 0 4px;padding-left:18px}.ch-g li{margin:2px 0}

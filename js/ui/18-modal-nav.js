@@ -2,7 +2,7 @@
 // Each page (Hunter, family tree, school, relic, list…) is opened by a function; the ones opened from an open page are
 // remembered in order, and Back opens the previous one again as it was asked for. Closing forgets the trail.
 const MH = {stack: [], cur: null, back: false};
-const MH_FN = ['openHunter', 'openProfile', 'openTree', 'openYear', 'openStAll', 'openSchool', 'openRelic', 'openGang', 'openOutlaw', 'openArchive', 'openPeople', 'mtPastProfile'];
+const MH_FN = ['openHunter', 'openProfile', 'openTree', 'openYear', 'openStAll', 'openSchool', 'openRelic', 'openGang', 'openOutlaw', 'openArchive', 'openPeople', 'mtPastProfile', 'openChamp'];
 MH_FN.forEach(name => { const f = window[name]; if(typeof f !== 'function') return;
   window[name] = function(...a){
     const same = MH.cur && MH.cur.name === name && JSON.stringify(MH.cur.a) === JSON.stringify(a);

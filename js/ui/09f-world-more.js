@@ -191,7 +191,7 @@ function arenaHtml(){
   return `<div><div class="section-h">Heaven's Arena</div><p class="muted" style="margin:0 0 10px">A tower of 251 floors where fighters climb for money and then for glory. From the 200th floor up, ten Floor Masters hold their floors against all comers.</p>
     <div class="hcard"><div><small>Floor Masters</small><b>${A.fm.length}</b></div><div><small>Hunters among them</small><b>${A.fm.filter(s => s.lic).length}</b></div><div><small>Came to the exam from here</small><b>${A.back || 0}</b></div><div><small>Died in the ring</small><b>${A.dead || 0}</b></div></div>
     <div class="ar-fl">${A.fm.map(s => `<div class="${s.lic ? 'hun' : ''}"><small>${ordinal(s.fl)} floor</small>${hl(s)}<span class="muted">${yrs(s)}${s.lic ? ' · Hunter' : ''}</span></div>`).join('')}</div>
-    ${A.log.length ? `<div class="section-h" style="margin-top:14px">Lately</div><div class="bulletin">${A.log.slice(-8).reverse().map(x => `<div class="bl arena"><i>◈</i><span><span class="muted">${ordinal(x.ed)}</span> ${esc(x.t)}</span></div>`).join('')}</div>` : ''}</div>`;
+    ${typeof champListHtml === 'function' ? champListHtml() : ''}${A.log.length ? `<div class="section-h" style="margin-top:14px">Lately</div><div class="bulletin">${A.log.slice(-8).reverse().map(x => `<div class="bl arena"><i>◈</i><span><span class="muted">${ordinal(x.ed)}</span> ${esc(x.t)}</span></div>`).join('')}</div>` : ''}</div>`;
 }
 
 /* ---------- 9. the year at a glance, on top of each issue of the Herald ---------- */
