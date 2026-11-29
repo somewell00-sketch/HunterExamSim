@@ -202,6 +202,34 @@ function layoutTree(nodes){
   return {cards, weds, lines, rowY, R, w: Math.max(...ids.map(id => X[id])) + FT_CW, h: rowY[R] + FT_CH, gen, kids, par};
 }
 let FT_VIEW = 'A', FT_ZOOM = 1;
+// a family in numbers: what they become, how they fight, where they learn, how high they rise, how they pass the exam, how they die
+const NEN_FOLK = {Enhancement: 'Enhancers', Transmutation: 'Transmuters', Emission: 'Emitters', Conjuration: 'Conjurers', Manipulation: 'Manipulators', Specialization: 'Specialists'};
+function famStatsHtml(H){
+  H = H.filter(h => !h.legacy); if(H.length < 2) return '<p class="muted">Too small a family for numbers.</p>';
+  const n = H.length, pc = v => Math.round(v / n * 100) + '%', cnt = f => { const m = {}; H.forEach(h => { const k = f(h); if(k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const hl = h => `<a data-hunter="${esc(h.license)}">${esc(h.name)}</a>`, rows = [];
+  const car = cnt(h => (h.career || '').replace(' Hunter', ''));
+  if(car.length) rows.push(['Specialties', car.slice(0, 3).map(([k, v]) => `<b>${pc(v)}</b> ${esc(k)}`).join(' · ')]);
+  const nen = cnt(h => h.nen && h.nen.category);
+  if(nen.length) rows.push(['Nen', `${nen[0][1] / n >= 0.3 ? `A family of <b>${NEN_FOLK[nen[0][0]]}</b>` : `<b>${NEN_FOLK[nen[0][0]]}</b> above all`} · ${nen.slice(0, 3).map(([k, v]) => `${pc(v)} ${esc(k)}`).join(', ')}`]);
+  const sch = cnt(h => h.school);
+  if(sch.length) rows.push(['Schools', sch.slice(0, 3).map(([id, v]) => { const x = schOf(id); return x ? `<a data-school="${esc(id)}">${esc(capS(x.name))}</a> <span class="muted">${v}</span>` : ''; }).filter(Boolean).join(' · ') + ` <span class="muted">· ${pc(H.filter(h => !h.school).length)} never joined one</span>`]);
+  const s3 = H.filter(h => hStars(h) >= 3), fam = H.slice().sort((a, b) => (b.rp || 0) - (a.rp || 0))[0];
+  rows.push(['Stars', `<b>${s3.length}</b> reached ★★★ · the most celebrated: ${hl(fam)} <span class="stars">${starStr(hStars(fam))}</span>`]);
+  const lic = new Set(H.map(h => h.license)), ch = new Set((WORLD.chairHist || []).filter(x => lic.has(x.lic)).map(x => x.lic));
+  H.forEach(h => { if(roleOf(h) === 'Chairman' || (h.pastRoles || []).some(x => x.r === 'Chairman')) ch.add(h.license); });
+  const vi = H.filter(h => roleOf(h) === 'Vice-Chairman' || (h.pastRoles || []).some(x => x.r === 'Vice-Chairman')).length;
+  const zo = H.filter(h => { const r = roleOf(h); return (r && r !== 'Chairman' && r !== 'Vice-Chairman') || (h.pastRoles || []).some(x => x.r !== 'Chairman' && x.r !== 'Vice-Chairman'); }).length;
+  rows.push(['Politics', ch.size + vi + zo ? [ch.size ? `<b>${ch.size}</b> Chairm${ch.size > 1 ? 'en' : 'an'}` : '', vi ? `<b>${vi}</b> Vice-Chairm${vi > 1 ? 'en' : 'an'}` : '', zo ? `<b>${zo}</b> in the Zodiac` : ''].filter(Boolean).join(' · ') : '<span class="muted">Never held a seat</span>']);
+  const kids = (WORLD.heirs || []).filter(k => k.entered && (k.parents || []).some(l => lic.has(l)));
+  const cids = new Set(HUNTERS.map(h => h.cid)), passed = kids.filter(k => cids.has(k.cid)).length, att = H.filter(h => h.attempts);
+  rows.push(['The exam', `${kids.length ? `<b>${Math.round(passed / kids.length * 100)}%</b> of their children who sat it passed <span class="muted">(${passed} of ${kids.length})</span> · ` : ''}<b>${att.length ? (att.reduce((a, h) => a + h.attempts, 0) / att.length).toFixed(1) : '—'}</b> attempts on average`]);
+  const dead = H.filter(h => h.status === 'Deceased' && h.diedEd != null);
+  if(dead.length){ const cs = {}; dead.forEach(h => { const k = typeof deathCause === 'function' ? deathCause(h, h.diedEd) : 'f'; cs[k] = (cs[k] || 0) + 1; });
+    const top = Object.entries(cs).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${Math.round(v / dead.length * 100)}% ${(typeof ST_CAUSE !== 'undefined' && ST_CAUSE[k] || k).toLowerCase()}`).join(', ');
+    rows.push(['Life', `<b>${Math.round(dead.reduce((a, h) => a + hunterAge(h), 0) / dead.length)}</b> on average at death <span class="muted">(${dead.length} gone)</span> · ${top}`]); }
+  return `<div class="fst">${rows.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join('')}</div>`;
+}
 // zoom of the tree: CSS zoom keeps the scrolling right; the middle of what you were looking at stays in the middle
 function ftZoom(z){ const box = $('ftA'), nt = box && box.querySelector('.nt'); if(!nt) return; const mid = (box.scrollLeft + box.clientWidth / 2) / (nt.scrollWidth * FT_ZOOM || 1);
   if(z === 'fit') z = Math.min(1, (box.clientWidth - 8) / nt.scrollWidth);
@@ -244,8 +272,8 @@ function openTree(lic){
   const nH = [...ids].filter(id => P(id).h).length;
   showModal(`<div class="sheet wide" role="dialog" aria-modal="true" aria-label="Family tree">
     <div class="sheet-head"><div><div class="meta">Family tree · ${nH} Hunter${nH === 1 ? '' : 's'} · ${maxG + 1} generation${maxG ? 's' : ''}${typeof feudNote === 'function' ? feudNote(lic) : ''}</div><h2>The family of ${esc(P(lic).name)}</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap">${sur ? `<button class="btn" data-famreg="${esc(sur)}">Every ${esc(sur)} in the register</button>` : ''}<button class="btn" id="mClose">Close</button></div></div>
-    <div class="ft-bar"><div class="ft-sw seg" role="group" aria-label="View"><button type="button" data-ftv="A" aria-pressed="${FT_VIEW === 'A'}">The tree</button><button type="button" data-ftv="B" aria-pressed="${FT_VIEW === 'B'}">Lifelines</button><button type="button" data-ftv="C" aria-pressed="${FT_VIEW === 'C'}">Direct line</button></div><div class="ft-zoom seg" role="group" aria-label="Zoom"${FT_VIEW === 'A' ? '' : ' hidden'}><button type="button" data-ftz="-" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-ftz="fit" title="Fit the whole tree">Fit</button><button type="button" data-ftz="+" aria-label="Zoom in" title="Zoom in">+</button></div></div>
-    <div class="ft-wrap" data-noal><div id="ftA" class="ft-a"${FT_VIEW === 'A' ? '' : ' hidden'}>${treeA}</div><div id="ftB"${FT_VIEW === 'B' ? '' : ' hidden'}>${life}</div><div id="ftC" class="dl"${FT_VIEW === 'C' ? '' : ' hidden'}></div></div>
+    <div class="ft-bar"><div class="ft-sw seg" role="group" aria-label="View"><button type="button" data-ftv="A" aria-pressed="${FT_VIEW === 'A'}">The tree</button><button type="button" data-ftv="B" aria-pressed="${FT_VIEW === 'B'}">Lifelines</button><button type="button" data-ftv="C" aria-pressed="${FT_VIEW === 'C'}">Direct line</button><button type="button" data-ftv="S" aria-pressed="${FT_VIEW === 'S'}">Stats</button></div><div class="ft-zoom seg" role="group" aria-label="Zoom"${FT_VIEW === 'A' ? '' : ' hidden'}><button type="button" data-ftz="-" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-ftz="fit" title="Fit the whole tree">Fit</button><button type="button" data-ftz="+" aria-label="Zoom in" title="Zoom in">+</button></div></div>
+    <div class="ft-wrap" data-noal><div id="ftS"${FT_VIEW === 'S' ? '' : ' hidden'}>${famStatsHtml([...ids].map(id => P(id).h).filter(Boolean))}</div><div id="ftA" class="ft-a"${FT_VIEW === 'A' ? '' : ' hidden'}>${treeA}</div><div id="ftB"${FT_VIEW === 'B' ? '' : ' hidden'}>${life}</div><div id="ftC" class="dl"${FT_VIEW === 'C' ? '' : ' hidden'}></div></div>
     <p class="muted st-note">⚭ married · a dashed card never became a Hunter · each colour is one couple's children · ★ on a lifeline is the year of the license. Tap someone to light up their line; tap a name to open the Hunter.</p></div>`);
   // the direct line: one person in the middle, their ancestors above and descendants below; brothers and sisters folded away
   const kidsIn = id => (G.kids.get(id) || []).filter(k => ids.has(k));
@@ -284,7 +312,7 @@ document.addEventListener('click', e => {
   if(!e.target.closest) return;
   const t = e.target.closest('[data-tree]'); if(t){ e.preventDefault(); e.stopPropagation(); openTree(t.dataset.tree); return; }
   const zb = e.target.closest('[data-ftz]'); if(zb){ const d = zb.dataset.ftz; ftZoom(d === 'fit' ? 'fit' : FT_ZOOM + (d === '+' ? 0.15 : -0.15)); return; }
-  const v = e.target.closest('[data-ftv]'); if(v){ FT_VIEW = v.dataset.ftv; document.querySelectorAll('[data-ftv]').forEach(b => b.setAttribute('aria-pressed', b === v)); $('ftA').hidden = FT_VIEW !== 'A'; document.querySelector('.ft-zoom') && (document.querySelector('.ft-zoom').hidden = FT_VIEW !== 'A'); $('ftB').hidden = FT_VIEW !== 'B'; $('ftC').hidden = FT_VIEW !== 'C'; return; }
+  const v = e.target.closest('[data-ftv]'); if(v){ FT_VIEW = v.dataset.ftv; document.querySelectorAll('[data-ftv]').forEach(b => b.setAttribute('aria-pressed', b === v)); $('ftA').hidden = FT_VIEW !== 'A'; document.querySelector('.ft-zoom') && (document.querySelector('.ft-zoom').hidden = FT_VIEW !== 'A'); $('ftB').hidden = FT_VIEW !== 'B'; $('ftC').hidden = FT_VIEW !== 'C'; $('ftS').hidden = FT_VIEW !== 'S'; return; }
   const d = e.target.closest('[data-ftd]'); if(d && !e.target.closest('a')){ const M = $('modal'); if(M._ft) M._ft.direct(d.dataset.ftd, false); return; }
   if(e.target.closest('[data-ftsib]')){ const M = $('modal'); if(M._ft) M._ft.direct(M._ftD, !M._ftSib); return; }
   const p = e.target.closest('[data-ftp]'); if(p && !e.target.closest('a')){ ftLight(p.dataset.ftp); }

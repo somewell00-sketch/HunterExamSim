@@ -1163,3 +1163,8 @@ b,strong{font-weight:700}
 .ft-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.ft-bar .ft-sw{margin:0}
 .ft-zoom button{min-width:34px}
 .sch-t th.num,.sch-t td.num{text-align:right;white-space:nowrap}
+/* a family in numbers */
+.fst{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.fst>div{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--fg) 10%,transparent);font-size:13.5px;line-height:1.5}
+.fst>div>span:first-child{font:600 10px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-top:4px}
+@media (max-width:600px){.fst>div{grid-template-columns:1fr;gap:2px}}
